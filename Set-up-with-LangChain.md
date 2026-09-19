@@ -12,12 +12,12 @@ Windows, one NVIDIA card with 8 GB. Every command below was run on 18 and 19 Sep
 ## 1. Clone and point at it
 
 ```bat
-git clone https://github.com/1picassoai/Sarge.git
+git clone --branch v0.1.0 https://github.com/1picassoai/Sarge.git
 cd Sarge
 setx SARGE_HOME %CD%
 ```
 
-Open a new terminal after `setx`. `SARGE_HOME` is how the Python package and the hook find the binary, the character and the universal laws.
+Open a new terminal after `setx`. `SARGE_HOME` is how the Python package and the hook find the binary, the character and the universal laws. The `--branch v0.1.0` gives you the signed release; `main` is the next version being built in public and is not signed.
 
 ## 2. Build the handshake
 
