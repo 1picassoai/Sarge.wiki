@@ -1,85 +1,65 @@
-# Set up with LangChain, from scratch
+# Install and first run
 
-Windows, one NVIDIA card with 8 GB. Every command below was run on 18 and 19 September 2026. The long version with the errors we hit is in the repo: `docs/GUIDE-LANGCHAIN.md` and `docs/GUIDE-STEPS.md`.
+## One command
 
-## Before you start
+In PowerShell, in whatever folder you want Sarge to live:
 
-- NVIDIA card, 8 GB
-- Rust (stable, MSVC), Python 3.10 or newer, Git
-- The model file `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` (the only model tested so far)
-- Optional: an Anthropic key for the tutor. Without it nothing leaves your machine and no rule is ever written for you.
-
-## 1. Clone and point at it
-
-```bat
-git clone --branch v0.1.0 https://github.com/1picassoai/Sarge.git
-cd Sarge
-setx SARGE_HOME %CD%
+```powershell
+irm https://raw.githubusercontent.com/1picassoai/Sarge/main/install.ps1 | iex
 ```
 
-Open a new terminal after `setx`. `SARGE_HOME` is how the Python package and the hook find the binary, the character and the universal laws. The `--branch v0.1.0` gives you the signed release; `main` is the next version being built in public and is not signed.
+**What it does, in order, and nothing else:**
 
-## 2. Build the handshake
+1. Checks you have Python 3.10+ and about 4 GB of disk.
+2. Clones the `v0.1.0` tag into `.\Sarge`.
+3. Downloads the prebuilt organ (46 MB) from this repo's release.
+4. Downloads the CUDA runtime (405 MB) **only** if you have an NVIDIA card and no toolkit.
+5. Downloads the model, `Qwen3-4B-Instruct-2507-Q4_K_M.gguf`, 2.4 GB, from Hugging Face.
+6. `pip install -e python` — the harness, into that clone.
+7. Writes `start-organ.cmd` and `start-console.cmd` with **your** paths in them.
+8. Starts the organ and **proves the check catches a known-bad file** before saying it is done.
 
-```bat
-cd rust
-cargo build --release
-cd ..
-```
+Nothing is installed system-wide. Nothing leaves your machine.
 
-Expect `rust\target\release\handshake.exe`. Prove it:
-
-```bat
-rust\target\release\handshake.exe --task "hello" --repo demo --rules book\universal.sarge --all
-```
-
-Expect a `## RULES FOR THIS TASK` heading and a framed block from `=== sarge ===` to `=== end sarge ===`. That block is exactly what the model is sent.
-
-## 3. Get the organ
-
-The organ is llama.cpp with the handshake compiled in. Two ways:
-
-**Prebuilt (fast):** download `sarge-organ-win-x64-cuda13.zip` from the [v0.1.0 release](https://github.com/1picassoai/Sarge/releases/tag/v0.1.0) and unzip it into a folder of your choice. It holds the server with the handshake compiled in, its DLLs, `handshake.exe` and `organ.cmd`. If you do not have the CUDA 13.4 toolkit installed, unzip `cudart-win-x64-cuda13.zip` beside it. Windows x64 with CUDA 13 only; built for the RTX 4070, other cards untested.
-
-**Build it (once, long):** follow `organ\README.md`. Clone llama.cpp at commit `89fe242` into `organ\llama-src`, apply `organ\sarge-organ.patch`, copy `organ\handshake.h` in, run `build-organ.cmd`. It ends with `organ\llama-src\build\bin\Release\llama-server.exe`.
-
-Either way: put the model file next to it, set the model path at the top of `organ.cmd`, and start it from that folder:
-
-```bat
-organ.cmd
-```
-
-Expect, near the end of the log:
+Then:
 
 ```
-handshake: core compiled in - 2 INJECT rule(s), 110 tokens, ... at the root of every prompt
-listening on http://127.0.0.1:8421
+start-organ.cmd      the model, on :8421   (leave this window running)
+start-console.cmd    the page, on :8420
 ```
 
-The first line is the proof. Leave this window open.
+Open `http://127.0.0.1:8420`. Pick a folder, type a task, press Run.
 
-## 4. Install the Python harness
+## What you need
 
-```bat
-python -m venv python\.venv
-python\.venv\Scripts\activate
-pip install -e python
-python -c "from sarge import Sarge; print('ok')"
-```
+**8 GB RAM and 4 CPU cores.** A GPU is optional.
 
-Not on PyPI, by design. The clone is the install.
+Measured on Qwen3-4B (Q4_K_M), same prompt on each:
 
-## 5. The tutor key (optional)
+| | 4 cores, no GPU | 8 cores, no GPU | 8 GB GPU |
+|---|---|---|---|
+| writing code | 11.6 tok/s | 13.7 tok/s | 72 tok/s |
+| reading a file to judge it | 300 tok/s | 259 tok/s | 405 tok/s |
 
-```bat
+Judging is fast everywhere — about a second a file with no GPU at all. Writing is the slow
+half: roughly a minute per hundred lines on a CPU, about six times quicker on a card.
+
+## The tutor (optional)
+
+The tutor is the one thing that leaves your machine, and only if you give it a key:
+
+```powershell
 setx ANTHROPIC_API_KEY sk-ant-...
 ```
 
-or put it in `%USERPROFILE%\.sarge\anthropic-key.txt`. This is the one thing that leaves your machine: on a repeated failure the tutor gets the error and the model's own file around the line; at the end of a green task it gets the files the model wrote. Never the rest of your repo.
+It is called rarely: when the model fails the same way twice, and once at the end of a green
+task. It receives the error, the model's own file around the line, and at the end the files
+the model wrote. Never the rest of your repo. **No key, nothing leaves, and no rule is ever
+written for you.**
 
-## 6. Give your repo a rule book
+## Your repo's rule book
 
-In the root of the repo the agent will work on, create `.sarge`:
+At the root of the repo Sarge will work on, create `.sarge`:
 
 ```
 === sarge ===
@@ -87,11 +67,13 @@ In the root of the repo the agent will work on, create `.sarge`:
 === end sarge ===
 ```
 
-Add `.sarge` to that repo's `.gitignore`. The universal laws in `book\universal.sarge` load under it on their own. The language is in `docs\SARGE-SYNTAX.md`; the tutor writes most rules for you.
+Add `.sarge` to that repo's `.gitignore`. The universal laws in `book\universal.sarge` load
+underneath it automatically. The language is in `docs\SARGE-SYNTAX.md`; the tutor writes most
+rules for you.
 
-## 7. Run a task
+## From your own LangGraph agent
 
-**From your own Python, three lines:**
+Three lines:
 
 ```python
 from sarge import Sarge
@@ -102,7 +84,7 @@ result = agent.invoke({"messages": [("user", task)]})
 print(result["messages"][-1].content)
 ```
 
-**Inside a LangGraph agent you already have:**
+Or take the pieces into an agent you already have:
 
 ```python
 from langchain.agents import create_agent
@@ -117,20 +99,28 @@ graph = create_agent(
 )
 ```
 
-**From the page, no code:** `console.cmd`, open `http://127.0.0.1:8420`, folder, arm HARNESS, task, Run.
+Add your own tools to `s.tools()`. Keep `s.rules()` — that is the part that makes the book bind.
 
-## 8. Read the verdict
+## Reading the verdict
 
-`WORKS` means the app started and every named endpoint answered. `BLOCKED BY A RULE` means the check stands and the run refused. `WORKS` is not `RIGHT`: read the code, then curl it yourself. The tutor's review at the end of a green task catches what the run cannot and writes it into the book for the next task.
+`WORKS` means the app started and every named endpoint answered. `BLOCKED BY A RULE` means the
+check stands and the run refused.
+
+**`WORKS` is not `RIGHT`.** Read the code, then curl it yourself. The tutor's review at the end
+of a green task catches what the run cannot, and writes it into the book for next time.
 
 ## When it goes wrong
 
 | you see | do |
 |---|---|
-| `organ not reachable at http://127.0.0.1:8421` | start `organ.cmd`, wait for "listening" |
-| `SARGE IS NOT CHECKING THIS FILE - SARGE_HOME is not set` | set `SARGE_HOME`, open a new terminal |
-| `handshake binary not built` | step 2 |
-| `STUCK: the same failure has come back 4 times` | read the log; give a corrective task naming the fault |
+| `organ not reachable at http://127.0.0.1:8421` | start `start-organ.cmd`, wait for it to answer |
+| `SARGE IS NOT CHECKING THIS FILE - SARGE_HOME is not set` | open a new terminal; the installer sets it |
+| `STUCK: the same failure has come back 4 times` | read the log, then give a corrective task naming the fault |
 | `BLOCKED BY A RULE` on code you believe is right | add an `allow` line to the rule |
 
-Something else? Post it on [Discussions](https://github.com/1picassoai/Sarge/discussions). What you hit becomes a test case.
+Anything else, or anything the check missed: **[Discussions](https://github.com/1picassoai/Sarge/discussions)**.
+
+## Doing it by hand
+
+If you would rather not run a script, every command is written out in `docs/GUIDE-LANGCHAIN.md`
+in the repo, with what we saw at each step.
