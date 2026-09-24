@@ -2,15 +2,15 @@
 
 Prompts negotiate. Sarge doesn't.
 
-**Runs on macOS (Apple silicon) and Windows x64. One command, either way.**
+**macOS on Apple silicon. One command.** Linux is coming — the installer is in the tree and refuses to run until an organ has been built for it. Windows is not in this release; if there is demand for it, say so in [Discussions](https://github.com/1picassoai/Sarge/discussions).
 
-A small model on your own machine writes the code. No GPU required. A tutor teaches it your codebase's rules once, from its own mistakes, into a `.sarge` book in the repo. Every file it writes is checked against the book, and the run refuses while a rule is broken.
+A small model on your own machine judges every file your coding agent writes against your repo's rules, and refuses to let the app run while a rule is broken. Nothing leaves your machine.
 
 ## Pages
 
-- [Install and first run](Set-up-with-LangChain): one command per platform, what it downloads, what it verifies, and what you need to run it.
-- Claude Code hook: `hooks/README.md` in the repo.
-- The rule language: `docs/SARGE-SYNTAX.md` in the repo.
-- What is measured and what is not: the README's "What you need" section, and the release notes for [v0.2.0](https://github.com/1picassoai/Sarge/releases/tag/v0.2.0).
+- [Install and first run](Set-up-with-LangChain): the one command, what it downloads, what it verifies, and how to wire the hook into Claude Code.
+- The Claude Code hook: `hooks/README.md` in the repo — what it does on every write and every run, and what it refuses to pretend.
+- The rules: the README's *The rules* section shows the language; `book/universal.sarge` and `book/node.sarge` in the repo are the shipped books, every rule with a `wrong |` line and a `right |` line.
+- What is measured and what is not: the README's *How this is different*, and the [v0.3.1 release notes](https://github.com/1picassoai/Sarge/releases/tag/v0.3.1) — *What is proven* and *What is NOT proven*.
 
 Bring what your coding agent keeps getting wrong: [Discussions](https://github.com/1picassoai/Sarge/discussions).

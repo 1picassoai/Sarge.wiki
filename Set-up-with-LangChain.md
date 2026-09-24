@@ -1,151 +1,76 @@
 # Install and first run
 
+*Until v0.3.0 this page was "Set up with LangChain". The Python harness it described is test equipment now, not the product — see the last section.*
+
 ## One command
 
-**Windows x64**, in PowerShell, in whatever folder you want Sarge to live:
-
-```powershell
-irm https://raw.githubusercontent.com/1picassoai/Sarge/main/install.ps1 | iex
-```
-
-**macOS on Apple silicon**, in a terminal:
+**macOS on Apple silicon**, in a terminal, in whatever folder you want Sarge to live:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/1picassoai/Sarge/main/install.sh | bash
 ```
 
+**Linux:** `install-linux.sh` is in the tree and refuses to run until an organ has been built for it. **Windows:** not in this release — say so in [Discussions](https://github.com/1picassoai/Sarge/discussions) if you want it.
+
 **What it does, in order, and nothing else:**
 
-1. Checks you have Python 3.10+ and enough disk.
-2. Clones the `v0.2.0` tag into a `Sarge` folder.
-3. Downloads the prebuilt organ for your platform from the release, and **verifies its sha256**.
-4. Windows only: downloads the CUDA runtime (405 MB) **only** if you have an NVIDIA card and no toolkit, and verifies it.
+1. Checks the machine: macOS on Apple silicon, Python 3.10 or newer, git, about 6 GB of disk. Warns below 8 GB of memory.
+2. Clones the `v0.3.1` tag into a `Sarge` folder — the signed release. `main` is work in progress.
+3. Downloads the organ — llama.cpp with the Sarge core compiled in, about 20 MB — from the v0.3.1 release, and **verifies its sha256 before unpacking it**. Then removes macOS's quarantine flag from that folder, and only that folder.
+4. Builds the handshake from source with `cargo` (about three minutes), or takes it from the release if one is there.
 5. Downloads the model, `Qwen3-4B-Instruct-2507-Q4_K_M.gguf`, 2.4 GB, from Hugging Face, and verifies it.
-6. `pip install -e python` — the harness, into that clone.
-7. Writes the two start scripts with **your** paths in them.
-8. Starts the organ and **proves the check catches a known-bad file** before saying it is done.
+6. Writes `start-organ.sh` with **your** paths in it.
+7. Starts the organ and **proves the check catches a known-bad file** before saying it is done.
 
-A download that does not match its published hash is deleted and the install stops.
-Nothing is installed system-wide. Nothing leaves your machine.
+A download that does not match its published hash is deleted and the install stops. Nothing is installed system-wide. Nothing leaves your machine.
 
-Then:
+## Wire it into Claude Code
 
-```
-start-organ      the model, on :8421   (leave this window running)
-start-console    the page, on :8420
-```
+1. `./start-organ.sh` — the model, on `:8421`. Leave it running.
+2. `export SARGE_HOME=/path/to/Sarge` — in your shell profile, so it keeps.
+3. In the repo you want guarded, put a `.sarge` at the root. Start from `book/universal.sarge`, or an empty frame:
+   ```
+   === sarge ===
 
-`.cmd` on Windows, `.sh` on macOS. Open `http://127.0.0.1:8420`. Pick a folder, type a task, press Run.
+   === end sarge ===
+   ```
+   Add `.sarge` to that repo's `.gitignore`.
+4. Copy `hooks/settings.example.json` into that repo's `.claude/settings.json`.
 
-### macOS: what is proven and what is not
+That is all. From then on every file Claude Code writes is judged against your rules, and the run refuses while a rule is broken. Claude Code is the tutor here: when it gets something wrong twice, ask it to write the rule in the Sarge language, with a `wrong |` line and a `right |` line.
 
-macOS support is new (v0.2.0). It is built and tested on Apple silicon by CI, which has no
-GPU — so the install and the check are proven there, and **Metal has never been exercised.**
-No Mac speed figures are published for that reason. Intel Macs are refused, not supported.
+## What is proven and what is not (v0.3.1)
 
-The organ is not yet signed or notarised by Apple, so the installer runs
-`xattr -dr com.apple.quarantine` on the folder it just unpacked, and only that folder.
-Without it macOS shows a security dialog for every library in the organ. This is a
-documented trade-off; notarisation is the real fix and it is on the list.
+**Proven:** the hook, 8 of 8 — a bad write is a hit, the run is refused while it stands, a clean write clears it, and with `SARGE_HOME` unset or wrong it never reports a pass while checking nothing. Every published asset hashes to what the installer pins. The check passes four files of correct code and catches what it catches on the faulty ones, on the shipping binary with the shipping book.
 
-If it misbehaves on your machine, say so in
-[Discussions](https://github.com/1picassoai/Sarge/discussions) and it gets fixed.
+**Not proven:** Metal has never executed — CI's Mac runners have no GPU, so no Mac speed figures exist. Nobody has compiled the tag on a Mac with Apple's own toolchain. No stranger has installed this. The check is not deterministic — it is a model judging; if a verdict surprises you, run it again and tell us. The book lists 22 rules and the check enforces 19; the README says why. Linux is not released. Intel Macs are refused, not supported.
+
+The full list, with the reasons, is in the [release notes](https://github.com/1picassoai/Sarge/releases/tag/v0.3.1).
 
 ## What you need
 
-**8 GB RAM and 4 CPU cores.** A GPU makes it faster; it is not required.
-
-Measured on Qwen3-4B (Q4_K_M), the model Sarge runs with, on a quiet Windows machine with
-an 8 GB NVIDIA card. No Mac figures yet:
-
-| | 4 cores, no GPU | 8 GB GPU |
-|---|---|---|
-| writing code | 11.4 tok/s | 72 tok/s |
-| checking one 2,250-token file | ~70 s | a few seconds |
-
-It runs on a plain laptop, and it is comfortable on a card.
-
-## The tutor (optional)
-
-The tutor is the one thing that leaves your machine, and only if you give it a key:
-
-```powershell
-setx ANTHROPIC_API_KEY sk-ant-...        # Windows
-```
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...      # macOS
-```
-
-It is called rarely: when the model fails the same way twice, and once at the end of a green
-task. It receives the error, the model's own file around the line, and at the end the files
-the model wrote. Never the rest of your repo. **No key, nothing leaves, and no rule is ever
-written for you.**
-
-## Your repo's rule book
-
-At the root of the repo Sarge will work on, create `.sarge`:
-
-```
-=== sarge ===
-
-=== end sarge ===
-```
-
-Add `.sarge` to that repo's `.gitignore`. The universal laws in `book/universal.sarge` load
-underneath it automatically. The language is in `docs/SARGE-SYNTAX.md`; the tutor writes most
-rules for you.
-
-## From your own LangGraph agent
-
-Three lines:
-
-```python
-from sarge import Sarge
-
-task = "Add GET /tools/:id returning one tool or 404. Build it, run it, and show it answering."
-agent = Sarge(repo="/path/to/your/repo", task=task).agent()
-result = agent.invoke({"messages": [("user", task)]})
-print(result["messages"][-1].content)
-```
-
-Or take the pieces into an agent you already have:
-
-```python
-from langchain.agents import create_agent
-from sarge import Sarge
-
-s = Sarge(repo="/path/to/your/repo", task=task)
-graph = create_agent(
-    s.llm(),                                        # the organ, as ChatOpenAI on the local port
-    s.tools(),                                      # list_files read_file edit_file write_file run_build run_app ask_tutor
-    system_prompt=s.character(),
-    middleware=[s.recover(), s.rules(), s.stop()],  # keep s.rules(): it puts the book at the tail of every call
-)
-```
-
-Add your own tools to `s.tools()`. Keep `s.rules()` — that is the part that makes the book bind.
-
-## Reading the verdict
-
-`WORKS` means the app started and every named endpoint answered. `BLOCKED BY A RULE` means the
-check stands and the run refused.
-
-**`WORKS` is not `RIGHT`.** Read the code, then curl it yourself. The tutor's review at the end
-of a green task catches what the run cannot, and writes it into the book for next time.
+| | |
+|---|---|
+| what you need | 8 GB RAM, 4 cores. A GPU makes it quicker; it isn't required |
+| download | 2.3 GB, almost all of it the model |
+| checking one file | a few seconds on a GPU, about a minute on 4 cores |
+| rules it ships with | 22 for Node, 3 universal — the check enforces 19 of the 22 and 2 of the 3; the rest are guidance the model is shown but the check cannot judge on one line |
+| what leaves your machine | nothing. The check only talks to a model on your own machine — it refuses any other address unless you explicitly allow it |
 
 ## When it goes wrong
 
 | you see | do |
 |---|---|
-| `organ not reachable at http://127.0.0.1:8421` | start `start-organ` (`.cmd` / `.sh`), wait for it to answer |
-| `SARGE IS NOT CHECKING THIS FILE - SARGE_HOME is not set` | Windows: open a new terminal, the installer sets it. macOS: `export SARGE_HOME=/path/to/Sarge` in your shell profile |
+| `SARGE IS NOT CHECKING THIS FILE - ...` | the message names the one thing wrong: `SARGE_HOME` unset or pointing at the wrong folder, the handshake not built, no `.sarge` in the repo, or the organ down. Fix that thing. It never passes while checking nothing |
+| `SARGE - A RULE CHECK FAILED on the file you just wrote` | the rule and the line are in the message; Claude Code fixes it and writes again |
+| `SARGE - REFUSED. A rule check is still failing` | fix the file first; the run is allowed once the check passes |
 | `does not match what we published, and has been deleted` | a download failed verification; run the installer again, and if it repeats, tell us |
-| `STUCK: the same failure has come back 4 times` | read the log, then give a corrective task naming the fault |
-| `BLOCKED BY A RULE` on code you believe is right | add an `allow` line to the rule |
+| a hit on code you believe is right | add an `allow` line to the rule — and tell us in [Discussions](https://github.com/1picassoai/Sarge/discussions), because the cases where the check disagrees with a person are exactly what we need |
 
-Anything else, or anything the check missed: **[Discussions](https://github.com/1picassoai/Sarge/discussions)**.
+## The LangChain harness
+
+Until v0.3.0 this page described a Python harness: a LangGraph agent around the local model, a tutor that wrote rules from its mistakes, a console page. That harness is our test equipment, not the product, and it is not what the installer sets up. Its last shipped form is the [v0.2.0 tag](https://github.com/1picassoai/Sarge/tree/v0.2.0), under `python/`.
 
 ## Doing it by hand
 
-If you would rather not run a script, every command is written out in `docs/GUIDE-LANGCHAIN.md`
-in the repo, with what we saw at each step. Building the organ yourself: `organ/README.md`.
+Building the organ yourself: `organ/README.md` in the repo.
